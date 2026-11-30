@@ -6,6 +6,7 @@ import { Layout } from './components/Layout';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { UploadPage } from './pages/UploadPage';
 
 export const App: React.FC = () => {
   return (
@@ -17,9 +18,9 @@ export const App: React.FC = () => {
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
               <Route path="/" element={<DashboardPage />} />
+              <Route path="/upload" element={<UploadPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               {/* Placeholders for upcoming phases */}
-              <Route path="/upload" element={<Navigate to="/" replace />} />
               <Route path="/drafts" element={<Navigate to="/" replace />} />
               <Route path="/queue" element={<Navigate to="/" replace />} />
             </Route>
