@@ -85,6 +85,12 @@ export interface RegisterVideoRequest {
   fileSizeBytes?: number;
 }
 
+export interface CandidateImage {
+  second: number;
+  storageKey: string;
+  imageUrl: string;
+}
+
 export interface Video {
   id: string;
   storageKey: string;
@@ -101,7 +107,64 @@ export interface Video {
   durationSec: number | null;
   status: VideoStatus;
   queuePosition: number | null;
+  needsReview?: boolean;
+  errorMessage?: string | null;
+  candidateImages?: CandidateImage[] | null;
   createdAt: string;
   approvedAt: string | null;
   postedAt: string | null;
+}
+
+export interface UpdateDraftRequest {
+  productName?: string | null;
+  category?: string | null;
+  gender?: string | null;
+  description?: string | null;
+  affiliateLink?: string;
+  note?: string | null;
+  imageSecond?: number | null;
+}
+
+export interface PageResponse<T> {
+  items: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface StatPoint {
+  collectedAt: string;
+  views: number;
+  likes: number;
+  comments: number;
+}
+
+export interface PlatformAnalytics {
+  platform: Platform;
+  postId: string | null;
+  postStatus: 'PENDING' | 'PUBLISHED' | 'FAILED' | 'NOT_POSTED';
+  postUrl: string | null;
+  publishedAt: string | null;
+  errorMessage: string | null;
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  saves: number;
+  subscribersGained: number | null;
+  lastCollectedAt: string | null;
+  history: StatPoint[];
+}
+
+export interface VideoAnalyticsResponse {
+  videoId: string;
+  productName: string | null;
+  storageKey: string;
+  publicUrl: string | null;
+  videoStatus: VideoStatus;
+  totalViews: number;
+  totalLikes: number;
+  totalComments: number;
+  platforms: PlatformAnalytics[];
 }

@@ -1,10 +1,14 @@
 import axios from 'axios';
 import { apiClient } from './client';
 import {
+  PageResponse,
   RegisterVideoRequest,
+  UpdateDraftRequest,
   UploadSignatureRequest,
   UploadSignatureResponse,
   Video,
+  VideoAnalyticsResponse,
+  VideoStatus,
 } from '../types';
 
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024; // 100 MB free plan limit
@@ -105,5 +109,55 @@ export const uploadVideoDirectly = async (
 
 export const registerVideo = async (payload: RegisterVideoRequest): Promise<Video> => {
   const res = await apiClient.post<Video>('/api/videos', payload);
+  return res.data;
+};
+
+export const listVideos = async (
+  status?: VideoStatus,
+  page = 0,
+  size = 20
+): Promise<PageResponse<Video>> => {
+  const res = await apiClient.get<PageResponse<Video>>('/api/videos', {
+    params: { ...(status ? { status } : {}), page, size },
+  });
+  return res.data;
+};
+
+export const deleteVideo = async (id: string): Promise<void> => {
+  await apiClient.delete(`/api/videos/${id}`);
+};
+
+export const skipVideo = async (id: string): Promise<Video> => {
+  const res = await apiClient.post<Video>(`/api/videos/${id}/skip`);
+  return res.data;
+};
+
+export const reorderQueue = async (orderedIds: string[]): Promise<Video[]> => {
+  const res = await apiClient.put<Video[]>('/api/queue/order', { orderedIds });
+  return res.data;
+};
+
+export const updateDraft = async (id: string, payload: UpdateDraftRequest): Promise<Video> => {
+  const res = await apiClient.put<Video>(`/api/videos/${id}`, payload);
+  return res.data;
+};
+
+export const approveDraft = async (id: string, imageSecond?: number | null): Promise<Video> => {
+  const res = await apiClient.post<Video>(`/api/videos/${id}/approve`, imageSecond != null ? { imageSecond } : {});
+  return res.data;
+};
+
+export const rejectDraft = async (id: string): Promise<Video> => {
+  const res = await apiClient.post<Video>(`/api/videos/${id}/reject`);
+  return res.data;
+};
+
+export const regenerateDraft = async (id: string): Promise<Video> => {
+  const res = await apiClient.post<Video>(`/api/videos/${id}/regenerate`);
+  return res.data;
+};
+
+export const getVideoAnalytics = async (id: string): Promise<VideoAnalyticsResponse> => {
+  const res = await apiClient.get<VideoAnalyticsResponse>(`/api/videos/${id}/analytics`);
   return res.data;
 };

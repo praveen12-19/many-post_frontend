@@ -1,4 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { UploadPage } from './UploadPage';
 import * as videosApi from '../api/videos';
@@ -10,16 +11,34 @@ vi.mock('../api/videos', async (importOriginal) => {
     getUploadSignature: vi.fn(),
     uploadVideoDirectly: vi.fn(),
     registerVideo: vi.fn(),
+    listVideos: vi.fn(),
+    deleteVideo: vi.fn(),
   };
 });
+
+const renderWithClient = () => {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <UploadPage />
+    </QueryClientProvider>
+  );
+};
 
 describe('UploadPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(videosApi.listVideos).mockResolvedValue({
+      items: [],
+      page: 0,
+      size: 20,
+      totalElements: 0,
+      totalPages: 0,
+    });
   });
 
   it('rejects video files larger than 100 MB', () => {
-    render(<UploadPage />);
+    renderWithClient();
 
     const fileInput = screen.getByTestId('video-file-input');
     const oversizedFile = new File(['x'], 'large-video.mp4', { type: 'video/mp4' });
@@ -30,7 +49,36 @@ describe('UploadPage', () => {
     expect(screen.getByText(/exceeds the 100 MB free plan limit/i)).toBeInTheDocument();
   });
 
-  it('signs, uploads directly to Cloudinary, and registers video', async () => {
+  it('renders existing uploaded videos and registers newly uploaded video', async () => {
+    vi.mocked(videosApi.listVideos).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'existing-1',
+          storageKey: 'videos/existing-1',
+          publicUrl: 'https://res.cloudinary.com/demo-cloud/video/upload/v1/videos/existing-1.mp4',
+          affiliateLink: 'https://www.meesho.com/existing',
+          note: 'Saved clip',
+          productName: null,
+          category: null,
+          gender: null,
+          description: null,
+          imageKey: null,
+          imageUrl: null,
+          imageSecond: null,
+          durationSec: null,
+          status: 'UPLOADED',
+          queuePosition: null,
+          createdAt: '2026-12-01T07:00:00Z',
+          approvedAt: null,
+          postedAt: null,
+        },
+      ],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+    });
+
     vi.mocked(videosApi.getUploadSignature).mockResolvedValue({
       provider: 'cloudinary',
       cloudName: 'demo-cloud',
@@ -71,7 +119,11 @@ describe('UploadPage', () => {
       postedAt: null,
     });
 
-    render(<UploadPage />);
+    renderWithClient();
+
+    await waitFor(() => {
+      expect(screen.getByText('videos/existing-1')).toBeInTheDocument();
+    });
 
     const fileInput = screen.getByTestId('video-file-input');
     const validFile = new File(['video-bytes'], 'kurti.mp4', { type: 'video/mp4' });

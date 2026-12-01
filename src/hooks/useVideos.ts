@@ -1,0 +1,109 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  approveDraft,
+  deleteVideo,
+  getVideoAnalytics,
+  listVideos,
+  regenerateDraft,
+  rejectDraft,
+  reorderQueue,
+  skipVideo,
+  updateDraft,
+} from '../api/videos';
+import { PageResponse, UpdateDraftRequest, Video, VideoAnalyticsResponse, VideoStatus } from '../types';
+
+export const VIDEOS_KEY = ['videos'] as const;
+
+export const useVideos = (status?: VideoStatus, page = 0, size = 20) =>
+  useQuery<PageResponse<Video>>({
+    queryKey: [...VIDEOS_KEY, status ?? 'ALL', page, size],
+    queryFn: () => listVideos(status, page, size),
+  });
+
+export const useVideoAnalytics = (videoId: string | null) =>
+  useQuery<VideoAnalyticsResponse>({
+    queryKey: ['video-analytics', videoId],
+    queryFn: () => getVideoAnalytics(videoId as string),
+    enabled: Boolean(videoId),
+  });
+
+export const useDeleteVideo = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deleteVideo(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: VIDEOS_KEY }),
+  });
+};
+
+export const useSkipVideo = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => skipVideo(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: VIDEOS_KEY }),
+  });
+};
+
+export const useUpdateDraft = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateDraftRequest }) => updateDraft(id, payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: VIDEOS_KEY }),
+  });
+};
+
+export const useApproveDraft = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, imageSecond }: { id: string; imageSecond?: number | null }) =>
+      approveDraft(id, imageSecond),
+    onSuccess: () => qc.invalidateQueries({ queryKey: VIDEOS_KEY }),
+  });
+};
+
+export const useRejectDraft = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => rejectDraft(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: VIDEOS_KEY }),
+  });
+};
+
+export const useRegenerateDraft = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => regenerateDraft(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: VIDEOS_KEY }),
+  });
+};
+
+export const useReorderQueue = () => {
+  const qc = useQueryClient();
+  const queueKey = [...VIDEOS_KEY, 'APPROVED', 0, 100];
+
+  return useMutation({
+    mutationFn: (orderedIds: string[]) => reorderQueue(orderedIds),
+    onMutate: async (orderedIds) => {
+      await qc.cancelQueries({ queryKey: queueKey });
+      const previous = qc.getQueryData<PageResponse<Video>>(queueKey);
+      if (previous) {
+        const byId = new Map(previous.items.map((v) => [v.id, v]));
+        const nextItems = orderedIds
+          .map((id, idx): Video | null => {
+            const item = byId.get(id);
+            return item ? { ...item, queuePosition: idx + 1 } : null;
+          })
+          .filter((item): item is Video => item !== null);
+        qc.setQueryData<PageResponse<Video>>(queueKey, { ...previous, items: nextItems });
+      }
+      return { previous };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.previous) {
+        qc.setQueryData(queueKey, ctx.previous);
+      }
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: VIDEOS_KEY });
+    },
+  });
+};
