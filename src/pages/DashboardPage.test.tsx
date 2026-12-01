@@ -5,12 +5,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { DashboardPage } from './DashboardPage';
 import * as settingsApi from '../api/settings';
 import * as videosApi from '../api/videos';
+import * as statsApi from '../api/stats';
 
 vi.mock('../api/settings', () => ({
   getSettings: vi.fn(),
   updateSettings: vi.fn(),
   pausePosting: vi.fn(),
   resumePosting: vi.fn(),
+}));
+
+vi.mock('../api/stats', () => ({
+  getStatsSummary: vi.fn(),
+  collectStatsNow: vi.fn(),
 }));
 
 vi.mock('../api/videos', async (importOriginal) => {
@@ -40,6 +46,21 @@ describe('DashboardPage', () => {
       platformsEnabled: ['INSTAGRAM', 'YOUTUBE', 'FACEBOOK'],
       reportTime: '21:30',
       lowQueueThreshold: 2,
+    });
+
+    vi.mocked(statsApi.getStatsSummary).mockResolvedValue({
+      days: 7,
+      totalViews: 2500,
+      totalLikes: 190,
+      totalComments: 22,
+      totalPublishedPosts: 3,
+      platforms: [
+        { platform: 'YOUTUBE', publishedPosts: 1, views: 1000, likes: 70, comments: 8, followers: 500, followerDelta: 15 },
+        { platform: 'INSTAGRAM', publishedPosts: 1, views: 1200, likes: 95, comments: 11, followers: 1400, followerDelta: 25 },
+        { platform: 'FACEBOOK', publishedPosts: 1, views: 300, likes: 25, comments: 3, followers: 320, followerDelta: 5 },
+      ],
+      topPosts: [],
+      followerTrend: [],
     });
 
     vi.mocked(videosApi.listVideos).mockResolvedValue({
@@ -146,6 +167,9 @@ describe('DashboardPage', () => {
     await waitFor(() => {
       expect(screen.getByText('Floral Kurti')).toBeInTheDocument();
     });
+
+    expect(screen.getByText('Performance Summary (Last 7 Days)')).toBeInTheDocument();
+    expect(screen.getByText('2,500')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Floral Kurti'));
 

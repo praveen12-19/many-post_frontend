@@ -9,6 +9,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { UploadPage } from './pages/UploadPage';
 import { QueuePage } from './pages/QueuePage';
 import { DraftsPage } from './pages/DraftsPage';
+import { PostsPage } from './pages/PostsPage';
 
 export const App: React.FC = () => {
   return (
@@ -23,6 +24,7 @@ export const App: React.FC = () => {
               <Route path="/upload" element={<UploadPage />} />
               <Route path="/drafts" element={<DraftsPage />} />
               <Route path="/queue" element={<QueuePage />} />
+              <Route path="/posts" element={<PostsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
           </Route>

@@ -6,6 +6,7 @@ import {
   Upload,
   FileText,
   ListOrdered,
+  Share2,
   Settings,
   LogOut,
   Menu,
@@ -17,6 +18,7 @@ const NAV_ITEMS = [
   { to: '/upload', label: 'Upload', icon: Upload },
   { to: '/drafts', label: 'Drafts', icon: FileText },
   { to: '/queue', label: 'Queue', icon: ListOrdered },
+  { to: '/posts', label: 'Posts', icon: Share2 },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 

@@ -1,17 +1,24 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, Play, Pause, Upload, SlidersHorizontal, ArrowRight, BarChart3, Film } from 'lucide-react';
+import { Clock, Play, Pause, Upload, SlidersHorizontal, ArrowRight, BarChart3, Film, Send, RefreshCw, TrendingUp } from 'lucide-react';
 import { Card, StatusAlert } from '../components/ui';
 import { VideoAnalyticsPanel } from '../components/VideoAnalyticsPanel';
 import { useSettings, useTogglePause } from '../hooks/useSettings';
 import { useVideoAnalytics, useVideos } from '../hooks/useVideos';
+import { useRunPostNow } from '../hooks/usePosting';
+import { useCollectStats, useStatsSummary } from '../hooks/useStats';
 
 export const DashboardPage: React.FC = () => {
   const { data: settings, isLoading: loadingSettings } = useSettings();
   const togglePause = useTogglePause();
+  const runPostNow = useRunPostNow();
+  const [statsDays, setStatsDays] = useState<7 | 30>(7);
+  const { data: summary } = useStatsSummary(statsDays);
+  const collectStats = useCollectStats();
   const { data: videosPage, isLoading: loadingVideos, error: videosError } = useVideos();
 
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
+  const [postNowNotice, setPostNowNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const {
     data: analytics,
     isLoading: loadingAnalytics,
@@ -48,9 +55,33 @@ export const DashboardPage: React.FC = () => {
             >
               {settings.paused ? 'Resume' : 'Pause'}
             </button>
+            <button
+              type="button"
+              onClick={() =>
+                runPostNow.mutate(undefined, {
+                  onSuccess: (res) =>
+                    setPostNowNotice({
+                      type: res.videoStatus === 'FAILED' ? 'error' : 'success',
+                      text: res.message,
+                    }),
+                  onError: (err) =>
+                    setPostNowNotice({
+                      type: 'error',
+                      text: err instanceof Error ? err.message : 'Post Now failed',
+                    }),
+                })
+              }
+              disabled={runPostNow.isPending}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-medium text-white transition disabled:opacity-50"
+            >
+              <Send className="w-3 h-3" />
+              {runPostNow.isPending ? 'Posting...' : 'Post Now'}
+            </button>
           </div>
         )}
       </div>
+
+      {postNowNotice && <StatusAlert type={postNowNotice.type} message={postNowNotice.text} />}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card title="Posts Today" action={<Clock className="w-4 h-4 text-indigo-500" />}>
@@ -119,6 +150,83 @@ export const DashboardPage: React.FC = () => {
           </div>
         </Card>
       </div>
+
+      {/* Multi-Platform Stats Summary */}
+      {summary && (
+        <Card
+          title={`Performance Summary (Last ${summary.days} Days)`}
+          action={
+            <div className="flex items-center gap-2">
+              <div className="flex rounded-lg border border-slate-200 overflow-hidden text-xs">
+                {([7, 30] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setStatsDays(d)}
+                    className={`px-2.5 py-1 font-medium ${
+                      statsDays === d ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {d}d
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => collectStats.mutate()}
+                disabled={collectStats.isPending}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3 h-3 ${collectStats.isPending ? 'animate-spin' : ''}`} />
+                {collectStats.isPending ? 'Refreshing...' : 'Refresh Stats'}
+              </button>
+            </div>
+          }
+        >
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <p className="text-xs text-slate-500">Total Views</p>
+              <p className="text-xl font-semibold text-slate-900">{summary.totalViews.toLocaleString()}</p>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <p className="text-xs text-slate-500">Total Likes</p>
+              <p className="text-xl font-semibold text-slate-900">{summary.totalLikes.toLocaleString()}</p>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <p className="text-xs text-slate-500">Total Comments</p>
+              <p className="text-xl font-semibold text-slate-900">{summary.totalComments.toLocaleString()}</p>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
+              <p className="text-xs text-slate-500">Published Posts</p>
+              <p className="text-xl font-semibold text-slate-900">{summary.totalPublishedPosts}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {summary.platforms.map((p) => (
+              <div key={p.platform} className="p-3 rounded-lg border border-slate-200/80 bg-white">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-semibold text-indigo-700">{p.platform}</span>
+                  {p.followers !== null && (
+                    <span className="inline-flex items-center gap-1 text-xs text-slate-600">
+                      <TrendingUp className="w-3 h-3 text-emerald-600" />
+                      {p.followers.toLocaleString()} followers
+                      {p.followerDelta !== null && p.followerDelta !== 0 && (
+                        <span className={p.followerDelta > 0 ? 'text-emerald-600' : 'text-rose-600'}>
+                          ({p.followerDelta > 0 ? '+' : ''}{p.followerDelta})
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-600">
+                  {p.views.toLocaleString()} views · {p.likes.toLocaleString()} likes · {p.comments.toLocaleString()} comments
+                </p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Uploaded Videos & Click-to-Analyze */}
       <Card

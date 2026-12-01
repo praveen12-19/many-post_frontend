@@ -103,7 +103,9 @@ export const uploadVideoDirectly = async (
   });
 
   return {
-    storageKey: signature.publicId,
+    storageKey: signature.folder && !signature.publicId.startsWith(`${signature.folder}/`)
+      ? `${signature.folder}/${signature.publicId}`
+      : signature.publicId,
   };
 };
 

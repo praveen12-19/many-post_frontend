@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { CaptionLanguage, Platform, UpdateSettingsPayload } from '../types';
-import { PauseCircle, PlayCircle, Save } from 'lucide-react';
+import { PauseCircle, PlayCircle, Save, Link2, Unlink, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Card, StatusAlert, inputClass, labelClass } from '../components/ui';
 import { useSettings, useTogglePause, useUpdateSettings } from '../hooks/useSettings';
+import { useDisconnectYouTube, usePlatformStatuses } from '../hooks/usePosting';
+import { startYouTubeConnect } from '../api/posting';
 
 const PLATFORMS: Platform[] = ['INSTAGRAM', 'YOUTUBE', 'FACEBOOK'];
 
@@ -13,6 +15,9 @@ export const SettingsPage: React.FC = () => {
   const { data: settings, isLoading, error } = useSettings();
   const updateMutation = useUpdateSettings();
   const togglePause = useTogglePause();
+  const { data: platformStatuses, isLoading: loadingConnections } = usePlatformStatuses();
+  const disconnectYouTube = useDisconnectYouTube();
+  const [connectingYt, setConnectingYt] = useState(false);
 
   const [form, setForm] = useState<UpdateSettingsPayload>({
     postsPerDay: 1,
@@ -104,6 +109,28 @@ export const SettingsPage: React.FC = () => {
         onError: (err: any) => showNotice('error', err.response?.data?.message || 'Save failed'),
       }
     );
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ytParam = params.get('youtube');
+    if (ytParam === 'connected') {
+      setNotice({ type: 'success', text: 'YouTube channel connected successfully.' });
+    } else if (ytParam === 'error') {
+      const reason = params.get('reason') || 'oauth_failed';
+      setNotice({ type: 'error', text: `YouTube connection failed (${reason}).` });
+    }
+  }, []);
+
+  const handleConnectYouTube = async () => {
+    try {
+      setConnectingYt(true);
+      const { authorizationUrl } = await startYouTubeConnect(window.location.origin);
+      window.location.href = authorizationUrl;
+    } catch (err: any) {
+      setConnectingYt(false);
+      showNotice('error', err?.response?.data?.message || 'Unable to start YouTube OAuth connect');
+    }
   };
 
   if (isLoading) return <div className="text-sm text-slate-500">Loading...</div>;
@@ -298,6 +325,65 @@ export const SettingsPage: React.FC = () => {
           </button>
         </div>
       </form>
+
+      <Card title="Platform Connections">
+        {loadingConnections ? (
+          <p className="text-sm text-slate-500">Checking connected platforms...</p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {(platformStatuses || []).map((item) => (
+              <div key={item.platform} className="py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-slate-900">{item.platform}</span>
+                    {item.connected ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <CheckCircle2 className="w-3 h-3" /> Connected
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                        <AlertCircle className="w-3 h-3" /> Not Connected
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {item.accountLabel ? `${item.accountLabel} · ${item.detail}` : item.detail}
+                  </p>
+                </div>
+
+                {item.platform === 'YOUTUBE' && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleConnectYouTube}
+                      disabled={connectingYt}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition disabled:opacity-50"
+                    >
+                      <Link2 className="w-3.5 h-3.5" />
+                      {connectingYt ? 'Redirecting...' : item.connected ? 'Reconnect YouTube' : 'Connect YouTube'}
+                    </button>
+                    {item.connected && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          disconnectYouTube.mutate(undefined, {
+                            onSuccess: () => showNotice('success', 'YouTube disconnected'),
+                            onError: () => showNotice('error', 'Failed to disconnect YouTube'),
+                          })
+                        }
+                        disabled={disconnectYouTube.isPending}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition disabled:opacity-50"
+                      >
+                        <Unlink className="w-3.5 h-3.5" /> Disconnect
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
     </div>
   );
 };

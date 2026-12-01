@@ -168,3 +168,80 @@ export interface VideoAnalyticsResponse {
   totalComments: number;
   platforms: PlatformAnalytics[];
 }
+
+export interface PlatformConnectionStatus {
+  platform: Platform;
+  connected: boolean;
+  accountLabel: string | null;
+  expiresAt: string | null;
+  detail: string;
+}
+
+export interface YouTubeConnectStartResponse {
+  authorizationUrl: string;
+}
+
+export interface PostRecord {
+  id: string;
+  videoId: string;
+  platform: Platform;
+  title: string | null;
+  caption: string | null;
+  platformPostId: string | null;
+  postUrl: string | null;
+  status: 'PENDING' | 'PUBLISHED' | 'FAILED';
+  attempts: number;
+  errorMessage: string | null;
+  publishedAt: string | null;
+}
+
+export interface RunNowResponse {
+  videoId: string | null;
+  videoStatus: VideoStatus | null;
+  message: string;
+  posts: PostRecord[];
+}
+
+export interface PlatformSummaryItem {
+  platform: Platform;
+  publishedPosts: number;
+  views: number;
+  likes: number;
+  comments: number;
+  followers: number | null;
+  followerDelta: number | null;
+}
+
+export interface TopPostSummaryItem {
+  postId: string;
+  videoId: string;
+  title: string;
+  platform: Platform;
+  postUrl: string | null;
+  views: number;
+  likes: number;
+  comments: number;
+  publishedAt: string | null;
+}
+
+export interface FollowerTrendPoint {
+  snapshotDate: string;
+  platform: Platform;
+  followers: number;
+}
+
+export interface StatsSummaryResponse {
+  days: number;
+  totalViews: number;
+  totalLikes: number;
+  totalComments: number;
+  totalPublishedPosts: number;
+  platforms: PlatformSummaryItem[];
+  topPosts: TopPostSummaryItem[];
+  followerTrend: FollowerTrendPoint[];
+}
+
+export interface CollectStatsResponse {
+  postsUpdated: number;
+  snapshotsUpdated: number;
+}
