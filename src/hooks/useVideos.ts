@@ -4,6 +4,7 @@ import {
   deleteVideo,
   getVideoAnalytics,
   listVideos,
+  regenerateCaptions,
   regenerateDraft,
   rejectDraft,
   reorderQueue,
@@ -72,6 +73,14 @@ export const useRegenerateDraft = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => regenerateDraft(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: VIDEOS_KEY }),
+  });
+};
+
+export const useRegenerateCaptions = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => regenerateCaptions(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: VIDEOS_KEY }),
   });
 };

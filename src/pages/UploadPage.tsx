@@ -72,12 +72,6 @@ export const UploadPage: React.FC = () => {
     const pending = items.filter((i) => i.status === 'pending' || i.status === 'error');
     if (pending.length === 0) return;
 
-    const missing = pending.filter((i) => !i.affiliateLink.trim());
-    if (missing.length > 0) {
-      missing.forEach((item) => updateItem(item.localId, { error: 'Affiliate link is required' }));
-      return;
-    }
-
     setIsUploadingAll(true);
     for (const item of pending) {
       updateItem(item.localId, { status: 'uploading', progress: 0, error: null });
@@ -179,10 +173,9 @@ export const UploadPage: React.FC = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className={labelClass}>Affiliate Link *</label>
+                    <label className={labelClass}>Affiliate Link (Optional, for website)</label>
                     <input
                       type="url"
-                      required
                       disabled={locked}
                       value={item.affiliateLink}
                       onChange={(e) => updateItem(item.localId, { affiliateLink: e.target.value, error: null })}

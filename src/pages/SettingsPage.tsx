@@ -309,7 +309,7 @@ export const SettingsPage: React.FC = () => {
                 onChange={(e) => setForm({ ...form, autoPublish: e.target.checked })}
                 className="rounded text-indigo-600 focus:ring-indigo-500 h-4 w-4"
               />
-              <span>Auto-Publish</span>
+              <span>Auto Post</span>
             </label>
           </div>
         </Card>

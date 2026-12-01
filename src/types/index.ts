@@ -80,7 +80,7 @@ export interface UploadSignatureResponse {
 export interface RegisterVideoRequest {
   storageKey: string;
   publicUrl?: string;
-  affiliateLink: string;
+  affiliateLink?: string;
   note?: string;
   fileSizeBytes?: number;
 }
@@ -110,6 +110,11 @@ export interface Video {
   needsReview?: boolean;
   errorMessage?: string | null;
   candidateImages?: CandidateImage[] | null;
+  igCaption?: string | null;
+  fbCaption?: string | null;
+  ytTitle?: string | null;
+  ytDescription?: string | null;
+  ytTags?: string[] | null;
   createdAt: string;
   approvedAt: string | null;
   postedAt: string | null;
@@ -123,6 +128,10 @@ export interface UpdateDraftRequest {
   affiliateLink?: string;
   note?: string | null;
   imageSecond?: number | null;
+  igCaption?: string | null;
+  fbCaption?: string | null;
+  ytTitle?: string | null;
+  ytDescription?: string | null;
 }
 
 export interface PageResponse<T> {

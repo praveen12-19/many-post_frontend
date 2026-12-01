@@ -14,6 +14,7 @@ vi.mock('../api/videos', async (importOriginal) => {
     approveDraft: vi.fn(),
     rejectDraft: vi.fn(),
     regenerateDraft: vi.fn(),
+    regenerateCaptions: vi.fn(),
   };
 });
 
@@ -65,6 +66,11 @@ describe('DraftsPage', () => {
             { second: 2.0, storageKey: 'tmp/d1_frame_2', imageUrl: 'https://res.cloudinary.com/demo/image/upload/tmp/d1_frame_2.jpg' },
             { second: 3.0, storageKey: 'tmp/d1_frame_3', imageUrl: 'https://res.cloudinary.com/demo/image/upload/tmp/d1_frame_3.jpg' },
           ],
+          igCaption: 'Pretty floral kurti for daily wear @meeshoapp @meeshocreatorclub',
+          fbCaption: 'Shop this floral kurti now!',
+          ytTitle: 'Floral Cotton Kurti #Shorts',
+          ytDescription: 'Comfortable printed floral kurti.',
+          ytTags: ['kurti', 'shorts'],
           createdAt: '2026-12-01T08:00:00Z',
           approvedAt: null,
           postedAt: null,
@@ -79,10 +85,11 @@ describe('DraftsPage', () => {
     vi.mocked(videosApi.updateDraft).mockResolvedValue({} as any);
     vi.mocked(videosApi.approveDraft).mockResolvedValue({} as any);
     vi.mocked(videosApi.regenerateDraft).mockResolvedValue({} as any);
+    vi.mocked(videosApi.regenerateCaptions).mockResolvedValue({} as any);
     vi.mocked(videosApi.rejectDraft).mockResolvedValue({} as any);
   });
 
-  it('renders draft fields, needs-review badge, candidate frames, and approves draft', async () => {
+  it('renders draft fields, AI captions, needs-review badge, candidate frames, and approves draft', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
@@ -94,6 +101,10 @@ describe('DraftsPage', () => {
       expect(screen.getByDisplayValue('Floral Cotton Kurti')).toBeInTheDocument();
     });
 
+    expect(screen.getByDisplayValue(/Pretty floral kurti for daily wear/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'YouTube' }));
+    expect(screen.getByDisplayValue('Floral Cotton Kurti #Shorts')).toBeInTheDocument();
+
     expect(screen.getByText('Needs review')).toBeInTheDocument();
     expect(screen.getByAltText('Frame at 1s')).toBeInTheDocument();
     expect(screen.getByAltText('Frame at 3s')).toBeInTheDocument();
@@ -103,6 +114,11 @@ describe('DraftsPage', () => {
 
     await waitFor(() => {
       expect(videosApi.approveDraft).toHaveBeenCalledWith('d1', 3);
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /generate captions/i }));
+    await waitFor(() => {
+      expect(videosApi.regenerateCaptions).toHaveBeenCalledWith('d1');
     });
 
     fireEvent.click(screen.getByRole('button', { name: /regenerate with ai/i }));

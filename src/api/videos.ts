@@ -159,6 +159,11 @@ export const regenerateDraft = async (id: string): Promise<Video> => {
   return res.data;
 };
 
+export const regenerateCaptions = async (id: string): Promise<Video> => {
+  const res = await apiClient.post<Video>(`/api/videos/${id}/regenerate-captions`);
+  return res.data;
+};
+
 export const getVideoAnalytics = async (id: string): Promise<VideoAnalyticsResponse> => {
   const res = await apiClient.get<VideoAnalyticsResponse>(`/api/videos/${id}/analytics`);
   return res.data;
