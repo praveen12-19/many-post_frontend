@@ -12,9 +12,9 @@ export const Card: React.FC<{
   children: React.ReactNode;
   className?: string;
 }> = ({ title, action, children, className = '' }) => (
-  <section className={`bg-white rounded-xl border border-slate-200/80 shadow-sm p-5 ${className}`}>
+  <section className={`bg-white rounded-xl border border-slate-200/80 shadow-sm p-3.5 sm:p-5 ${className}`}>
     {(title || action) && (
-      <div className="flex items-center justify-between gap-3 pb-3 mb-4 border-b border-slate-100">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 pb-2 mb-2.5 sm:pb-3 sm:mb-4 border-b border-slate-100">
         {title && <h2 className="text-sm font-semibold text-slate-800">{title}</h2>}
         {action}
       </div>

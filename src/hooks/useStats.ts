@@ -5,6 +5,7 @@ export const useStatsSummary = (days = 7) =>
   useQuery({
     queryKey: ['statsSummary', days],
     queryFn: () => getStatsSummary(days),
+    refetchInterval: 60_000,
   });
 
 export const useCollectStats = () => {
@@ -13,7 +14,7 @@ export const useCollectStats = () => {
     mutationFn: () => collectStatsNow(),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['statsSummary'] });
-      qc.invalidateQueries({ queryKey: ['videoAnalytics'] });
+      qc.invalidateQueries({ queryKey: ['video-analytics'] });
     },
   });
 };

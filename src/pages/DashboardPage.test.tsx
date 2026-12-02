@@ -85,10 +85,30 @@ describe('DashboardPage', () => {
           approvedAt: null,
           postedAt: '2026-12-01T07:00:00Z',
         },
+        {
+          id: 'vid-2',
+          storageKey: 'videos/vid-2',
+          publicUrl: 'https://res.cloudinary.com/demo/video/upload/videos/vid-2.mp4',
+          affiliateLink: 'https://meesho.com/2',
+          note: 'Casual Dress',
+          productName: 'Queued Casual Dress',
+          category: 'Dresses',
+          gender: 'Women',
+          description: null,
+          imageKey: null,
+          imageUrl: null,
+          imageSecond: 2.0,
+          durationSec: 15,
+          status: 'APPROVED',
+          queuePosition: 1,
+          createdAt: '2026-12-02T06:00:00Z',
+          approvedAt: '2026-12-02T06:05:00Z',
+          postedAt: null,
+        },
       ],
       page: 0,
       size: 20,
-      totalElements: 1,
+      totalElements: 2,
       totalPages: 1,
     });
 
@@ -166,7 +186,11 @@ describe('DashboardPage', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Floral Kurti')).toBeInTheDocument();
+      expect(screen.getByText('Queued Casual Dress')).toBeInTheDocument();
     });
+
+    expect(screen.getAllByText('View Analytics')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Queued Casual Dress/i })).not.toBeInTheDocument();
 
     expect(screen.getByText('Performance Summary (Last 7 Days)')).toBeInTheDocument();
     expect(screen.getByText('2,500')).toBeInTheDocument();
@@ -176,6 +200,9 @@ describe('DashboardPage', () => {
     await waitFor(() => {
       expect(screen.getByRole('tab', { name: 'All Platforms' })).toBeInTheDocument();
     });
+
+    expect(videosApi.getVideoAnalytics).toHaveBeenCalledWith('vid-1', false);
+    expect(videosApi.getVideoAnalytics).toHaveBeenCalledWith('vid-1', true);
 
     expect(screen.getByRole('tab', { name: 'YouTube' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Instagram' })).toBeInTheDocument();

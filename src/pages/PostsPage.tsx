@@ -56,9 +56,9 @@ export const PostsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-slate-900">Posts</h1>
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+        <h1 className="text-lg sm:text-xl font-semibold text-slate-900">Posts</h1>
 
         <button
           type="button"
@@ -105,7 +105,7 @@ export const PostsPage: React.FC = () => {
                     )}
                   </div>
 
-                  <p className="text-sm font-medium text-slate-900 truncate">
+                  <p className="text-sm font-medium text-slate-900 line-clamp-2 sm:truncate break-words">
                     {post.title || post.caption || `Video ${post.videoId}`}
                   </p>
                   {post.caption && post.title && (

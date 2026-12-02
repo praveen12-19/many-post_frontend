@@ -164,7 +164,12 @@ export const regenerateCaptions = async (id: string): Promise<Video> => {
   return res.data;
 };
 
-export const getVideoAnalytics = async (id: string): Promise<VideoAnalyticsResponse> => {
-  const res = await apiClient.get<VideoAnalyticsResponse>(`/api/videos/${id}/analytics`);
+export const getVideoAnalytics = async (
+  id: string,
+  refresh = false
+): Promise<VideoAnalyticsResponse> => {
+  const res = await apiClient.get<VideoAnalyticsResponse>(`/api/videos/${id}/analytics`, {
+    params: { refresh },
+  });
   return res.data;
 };

@@ -58,6 +58,10 @@ describe('QueuePage', () => {
           durationSec: 20,
           status: 'APPROVED',
           queuePosition: 1,
+          igCaption: 'Anarkali kurti IG caption @meeshoapp',
+          fbCaption: 'Anarkali kurti FB caption',
+          ytTitle: 'Anarkali Kurti #Shorts',
+          ytDescription: 'Anarkali kurti YT description',
           createdAt: '2026-12-01T06:00:00Z',
           approvedAt: '2026-12-01T07:00:00Z',
           postedAt: null,
@@ -86,6 +90,17 @@ describe('QueuePage', () => {
     });
     expect(screen.getByText('#1')).toBeInTheDocument();
     expect(screen.getByText(/19:00 IST/)).toBeInTheDocument();
+    expect(screen.queryByText('Anarkali kurti IG caption @meeshoapp')).not.toBeInTheDocument();
+
+    // Click post name to elaborate 3-platform captions, then click again to shrink
+    fireEvent.click(screen.getByRole('button', { name: /^anarkali kurti$/i }));
+    expect(screen.getByText('Anarkali kurti IG caption @meeshoapp')).toBeInTheDocument();
+    expect(screen.getByText('Anarkali kurti FB caption')).toBeInTheDocument();
+    expect(screen.getByText('Anarkali Kurti #Shorts')).toBeInTheDocument();
+    expect(screen.getByText('Anarkali kurti YT description')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /^anarkali kurti$/i }));
+    expect(screen.queryByText('Anarkali kurti IG caption @meeshoapp')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /skip/i }));
     await waitFor(() => {

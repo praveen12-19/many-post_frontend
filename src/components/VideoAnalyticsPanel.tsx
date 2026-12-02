@@ -41,19 +41,20 @@ const MetricBox: React.FC<{
   value: number | string;
   icon: React.ReactNode;
 }> = ({ label, value, icon }) => (
-  <div className="p-3 rounded-lg bg-slate-50 border border-slate-100">
-    <div className="flex items-center justify-between text-xs text-slate-500 mb-1">
+  <div className="p-2.5 sm:p-3 rounded-lg bg-slate-50 border border-slate-100">
+    <div className="flex items-center justify-between text-[11px] sm:text-xs text-slate-500 mb-0.5 sm:mb-1">
       <span>{label}</span>
       {icon}
     </div>
-    <p className="text-lg font-semibold text-slate-900">{value}</p>
+    <p className="text-base sm:text-lg font-semibold text-slate-900">{value}</p>
   </div>
 );
 
 export const VideoAnalyticsPanel: React.FC<{
   analytics: VideoAnalyticsResponse;
+  isRefreshingLive?: boolean;
   onClose: () => void;
-}> = ({ analytics, onClose }) => {
+}> = ({ analytics, isRefreshingLive = false, onClose }) => {
   const [activeTab, setActiveTab] = useState<TabKey>('ALL');
 
   const tabs: { key: TabKey; label: string }[] = [
@@ -73,24 +74,34 @@ export const VideoAnalyticsPanel: React.FC<{
   }));
 
   const historyData =
-    selectedPlatform?.history.map((pt) => ({
-      time: new Date(pt.collectedAt).toLocaleDateString(),
-      Views: pt.views,
-      Likes: pt.likes,
-    })) || [];
+    selectedPlatform?.history.map((pt) => {
+      const dt = new Date(pt.collectedAt);
+      return {
+        time: `${dt.toLocaleDateString()} ${dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+        Views: pt.views,
+        Likes: pt.likes,
+      };
+    }) || [];
 
   return (
     <Card
       title={analytics.productName || analytics.storageKey}
       action={
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close analytics"
-          className="p-1 text-slate-400 hover:text-slate-700 rounded-lg"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-2">
+          {isRefreshingLive && (
+            <span className="text-[11px] font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+              Updating live...
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close analytics"
+            className="p-1 text-slate-400 hover:text-slate-700 rounded-lg"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       }
       className="space-y-4"
     >
@@ -125,11 +136,11 @@ export const VideoAnalyticsPanel: React.FC<{
 
       {activeTab === 'ALL' && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
             {analytics.platforms.map((p) => (
               <div
                 key={p.platform}
-                className="p-4 rounded-xl border border-slate-200 bg-white space-y-3"
+                className="p-3 sm:p-4 rounded-xl border border-slate-200 bg-white space-y-2.5 sm:space-y-3"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-slate-900">

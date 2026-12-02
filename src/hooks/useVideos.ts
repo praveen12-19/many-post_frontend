@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   approveDraft,
@@ -21,12 +22,59 @@ export const useVideos = (status?: VideoStatus, page = 0, size = 20) =>
     queryFn: () => listVideos(status, page, size),
   });
 
-export const useVideoAnalytics = (videoId: string | null) =>
-  useQuery<VideoAnalyticsResponse>({
+export const useVideoAnalytics = (videoId: string | null) => {
+  const qc = useQueryClient();
+  const [isRefreshingLive, setIsRefreshingLive] = useState(false);
+
+  const query = useQuery<VideoAnalyticsResponse>({
     queryKey: ['video-analytics', videoId],
-    queryFn: () => getVideoAnalytics(videoId as string),
+    queryFn: () => getVideoAnalytics(videoId as string, false),
     enabled: Boolean(videoId),
+    staleTime: 15_000,
   });
+
+  useEffect(() => {
+    if (!videoId) {
+      setIsRefreshingLive(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    const syncLive = async () => {
+      if (cancelled) return;
+      setIsRefreshingLive(true);
+      try {
+        const fresh = await getVideoAnalytics(videoId, true);
+        if (!cancelled) {
+          qc.setQueryData(['video-analytics', videoId], fresh);
+          qc.invalidateQueries({ queryKey: ['statsSummary'] });
+        }
+      } catch {
+        // Keep displaying the fast cached analytics if background live sync fails.
+      } finally {
+        if (!cancelled) {
+          setIsRefreshingLive(false);
+        }
+      }
+    };
+
+    void syncLive();
+    const timer = window.setInterval(() => {
+      void syncLive();
+    }, 30_000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [videoId, qc]);
+
+  return {
+    ...query,
+    isRefreshingLive,
+  };
+};
 
 export const useDeleteVideo = () => {
   const qc = useQueryClient();
