@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   DndContext,
   DragEndEvent,
@@ -17,7 +17,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, SkipForward, Trash2, Calendar, Film } from 'lucide-react';
-import { Card, StatusAlert } from '../components/ui';
+import { Card, ConfirmModal, StatusAlert } from '../components/ui';
 import { useSettings } from '../hooks/useSettings';
 import { useDeleteVideo, useReorderQueue, useSkipVideo, useVideos } from '../hooks/useVideos';
 import { Video } from '../types';
@@ -115,6 +115,7 @@ export const QueuePage: React.FC = () => {
   const reorderMutation = useReorderQueue();
   const skipMutation = useSkipVideo();
   const deleteMutation = useDeleteVideo();
+  const [pendingDelete, setPendingDelete] = useState<Video | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -174,7 +175,10 @@ export const QueuePage: React.FC = () => {
                   index={idx}
                   estimate={estimates[idx] || 'Scheduled'}
                   onSkip={(id) => skipMutation.mutate(id)}
-                  onDelete={(id) => deleteMutation.mutate(id)}
+                  onDelete={(id) => {
+                    const target = items.find((v) => v.id === id) || null;
+                    setPendingDelete(target);
+                  }}
                   busy={busy}
                 />
               ))}
@@ -182,6 +186,19 @@ export const QueuePage: React.FC = () => {
           </SortableContext>
         </DndContext>
       )}
+
+      <ConfirmModal
+        open={Boolean(pendingDelete)}
+        title="Delete Video"
+        message={`Are you sure you want to delete "${pendingDelete?.productName || pendingDelete?.storageKey || ''}" from the queue? This cannot be undone.`}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) {
+            deleteMutation.mutate(pendingDelete.id);
+            setPendingDelete(null);
+          }
+        }}
+      />
     </div>
   );
 };

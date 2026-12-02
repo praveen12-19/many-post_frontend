@@ -152,4 +152,75 @@ describe('UploadPage', () => {
       fileSizeBytes: validFile.size,
     });
   });
+
+  it('asks for confirmation before deleting and removes video immediately when confirmed', async () => {
+    vi.mocked(videosApi.listVideos)
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: 'del-1',
+            storageKey: 'videos/del-1',
+            publicUrl: 'https://res.cloudinary.com/demo-cloud/video/upload/v1/videos/del-1.mp4',
+            affiliateLink: 'https://www.meesho.com/item',
+            note: null,
+            productName: 'Pink Kurti Set',
+            category: null,
+            gender: null,
+            description: null,
+            imageKey: null,
+            imageUrl: null,
+            imageSecond: null,
+            durationSec: null,
+            status: 'DRAFT',
+            queuePosition: null,
+            createdAt: '2026-12-01T07:00:00Z',
+            approvedAt: null,
+            postedAt: null,
+          },
+        ],
+        page: 0,
+        size: 20,
+        totalElements: 1,
+        totalPages: 1,
+      })
+      .mockResolvedValue({
+        items: [],
+        page: 0,
+        size: 20,
+        totalElements: 0,
+        totalPages: 0,
+      });
+
+    let resolveDelete!: () => void;
+    vi.mocked(videosApi.deleteVideo).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveDelete = resolve;
+        })
+    );
+
+    renderWithClient();
+
+    await waitFor(() => {
+      expect(screen.getByText('Pink Kurti Set')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /delete videos\/del-1/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(videosApi.deleteVideo).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /delete videos\/del-1/i }));
+    const confirmBtn = screen.getByRole('dialog').querySelector('button:last-of-type') as HTMLButtonElement;
+    fireEvent.click(confirmBtn);
+
+    // Removed optimistically from UI before backend HTTP DELETE resolves
+    await waitFor(() => {
+      expect(screen.queryByText('Pink Kurti Set')).not.toBeInTheDocument();
+      expect(videosApi.deleteVideo).toHaveBeenCalledWith('del-1');
+    });
+    resolveDelete();
+  });
 });

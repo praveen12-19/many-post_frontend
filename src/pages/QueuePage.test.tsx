@@ -93,6 +93,11 @@ describe('QueuePage', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /delete anarkali kurti/i }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(videosApi.deleteVideo).not.toHaveBeenCalled();
+
+    const confirmBtn = screen.getByRole('dialog').querySelector('button:last-of-type') as HTMLButtonElement;
+    fireEvent.click(confirmBtn);
     await waitFor(() => {
       expect(videosApi.deleteVideo).toHaveBeenCalledWith('q1');
     });

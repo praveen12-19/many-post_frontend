@@ -7,8 +7,9 @@ import {
   validateVideoFile,
 } from '../api/videos';
 import { Upload, Trash2, CheckCircle, AlertCircle, Film, ExternalLink } from 'lucide-react';
-import { Card, StatusAlert, inputClass, labelClass } from '../components/ui';
+import { Card, ConfirmModal, StatusAlert, inputClass, labelClass } from '../components/ui';
 import { VIDEOS_KEY, useDeleteVideo, useVideos } from '../hooks/useVideos';
+import { Video } from '../types';
 
 interface UploadItem {
   localId: string;
@@ -37,6 +38,7 @@ export const UploadPage: React.FC = () => {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [selectionErrors, setSelectionErrors] = useState<string[]>([]);
   const [isUploadingAll, setIsUploadingAll] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Video | null>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const errors: string[] = [];
@@ -286,8 +288,7 @@ export const UploadPage: React.FC = () => {
                   </a>
                   <button
                     type="button"
-                    onClick={() => deleteMutation.mutate(video.id)}
-                    disabled={deleteMutation.isPending}
+                    onClick={() => setPendingDelete(video)}
                     className="inline-flex items-center gap-1 text-slate-400 hover:text-rose-600 transition shrink-0"
                     aria-label={`Delete ${video.storageKey}`}
                   >
@@ -299,6 +300,19 @@ export const UploadPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        open={Boolean(pendingDelete)}
+        title="Delete Video"
+        message={`Are you sure you want to delete "${pendingDelete?.productName || pendingDelete?.storageKey || ''}"? This cannot be undone.`}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) {
+            deleteMutation.mutate(pendingDelete.id);
+            setPendingDelete(null);
+          }
+        }}
+      />
     </div>
   );
 };

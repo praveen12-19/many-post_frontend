@@ -32,7 +32,30 @@ export const useDeleteVideo = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteVideo(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: VIDEOS_KEY }),
+    onMutate: async (deletedId) => {
+      await qc.cancelQueries({ queryKey: VIDEOS_KEY });
+      const previousQueries = qc.getQueriesData<PageResponse<Video>>({ queryKey: VIDEOS_KEY });
+      for (const [key, data] of previousQueries) {
+        if (!data || !Array.isArray(data.items)) continue;
+        const filtered = data.items.filter((v) => v.id !== deletedId);
+        if (filtered.length !== data.items.length) {
+          qc.setQueryData<PageResponse<Video>>(key, {
+            ...data,
+            items: filtered,
+            totalElements: Math.max(0, (data.totalElements ?? filtered.length) - 1),
+          });
+        }
+      }
+      return { previousQueries };
+    },
+    onError: (_err, _id, ctx) => {
+      if (ctx?.previousQueries) {
+        for (const [key, data] of ctx.previousQueries) {
+          qc.setQueryData(key, data);
+        }
+      }
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: VIDEOS_KEY }),
   });
 };
 
