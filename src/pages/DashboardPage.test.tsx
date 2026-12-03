@@ -16,6 +16,7 @@ vi.mock('../api/settings', () => ({
 
 vi.mock('../api/stats', () => ({
   getStatsSummary: vi.fn(),
+  getVideosStatsOverview: vi.fn(),
   collectStatsNow: vi.fn(),
 }));
 
@@ -62,6 +63,20 @@ describe('DashboardPage', () => {
       topPosts: [],
       followerTrend: [],
     });
+
+    vi.mocked(statsApi.getVideosStatsOverview).mockResolvedValue([
+      {
+        videoId: 'vid-1',
+        totalViews: 1840,
+        totalLikes: 125,
+        totalComments: 17,
+        platforms: [
+          { platform: 'YOUTUBE', postStatus: 'PUBLISHED', views: 640, likes: 40, comments: 5 },
+          { platform: 'INSTAGRAM', postStatus: 'PUBLISHED', views: 1200, likes: 85, comments: 12 },
+          { platform: 'FACEBOOK', postStatus: 'NOT_POSTED', views: 0, likes: 0, comments: 0 },
+        ],
+      },
+    ]);
 
     vi.mocked(videosApi.listVideos).mockResolvedValue({
       items: [
@@ -194,6 +209,10 @@ describe('DashboardPage', () => {
 
     expect(screen.getByText('Performance Summary (Last 7 Days)')).toBeInTheDocument();
     expect(screen.getByText('2,500')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('1,840 views · 125 likes · 17 comments')).toBeInTheDocument();
+      expect(screen.getByText('YT: 640 · IG: 1,200')).toBeInTheDocument();
+    });
 
     fireEvent.click(screen.getByText('Floral Kurti'));
 

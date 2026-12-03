@@ -20,6 +20,8 @@ export const useVideos = (status?: VideoStatus, page = 0, size = 20) =>
   useQuery<PageResponse<Video>>({
     queryKey: [...VIDEOS_KEY, status ?? 'ALL', page, size],
     queryFn: () => listVideos(status, page, size),
+    retry: 2,
+    retryDelay: (attempt) => Math.min(4000, 1000 * (attempt + 1)),
   });
 
 export const useVideoAnalytics = (videoId: string | null) => {
@@ -31,6 +33,8 @@ export const useVideoAnalytics = (videoId: string | null) => {
     queryFn: () => getVideoAnalytics(videoId as string, false),
     enabled: Boolean(videoId),
     staleTime: 15_000,
+    retry: 2,
+    retryDelay: (attempt) => Math.min(4000, 1000 * (attempt + 1)),
   });
 
   useEffect(() => {
@@ -49,6 +53,7 @@ export const useVideoAnalytics = (videoId: string | null) => {
         if (!cancelled) {
           qc.setQueryData(['video-analytics', videoId], fresh);
           qc.invalidateQueries({ queryKey: ['statsSummary'] });
+          qc.invalidateQueries({ queryKey: ['videosStats'] });
         }
       } catch {
         // Keep displaying the fast cached analytics if background live sync fails.

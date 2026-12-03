@@ -6,7 +6,26 @@ import { VideoAnalyticsPanel } from '../components/VideoAnalyticsPanel';
 import { useSettings, useTogglePause } from '../hooks/useSettings';
 import { useVideoAnalytics, useVideos } from '../hooks/useVideos';
 import { useRunPostNow } from '../hooks/usePosting';
-import { useCollectStats, useStatsSummary } from '../hooks/useStats';
+import { useCollectStats, useStatsSummary, useVideosStatsOverview } from '../hooks/useStats';
+import { Platform, VideoStatsOverview } from '../types';
+
+const SHORT_PLATFORM_LABEL: Record<Platform, string> = {
+  YOUTUBE: 'YT',
+  INSTAGRAM: 'IG',
+  FACEBOOK: 'FB',
+};
+
+function formatRequestError(error: unknown, fallback: string): string {
+  const err = error as { response?: { status?: number; data?: { message?: string } }; message?: string } | null;
+  if (!err) return fallback;
+  const serverMsg = err.response?.data?.message;
+  if (serverMsg) return `${fallback} (${serverMsg})`;
+  if (err.response?.status) return `${fallback} (HTTP ${err.response.status})`;
+  if (err.message === 'Network Error') {
+    return `${fallback} (Backend unreachable or waking up — wait a few seconds and retry.)`;
+  }
+  return fallback;
+}
 
 export const DashboardPage: React.FC = () => {
   const { data: settings, isLoading: loadingSettings } = useSettings();
@@ -14,8 +33,14 @@ export const DashboardPage: React.FC = () => {
   const runPostNow = useRunPostNow();
   const [statsDays, setStatsDays] = useState<7 | 30>(7);
   const { data: summary } = useStatsSummary(statsDays);
+  const { data: videosOverview = [] } = useVideosStatsOverview();
   const collectStats = useCollectStats();
-  const { data: videosPage, isLoading: loadingVideos, error: videosError } = useVideos();
+  const {
+    data: videosPage,
+    isLoading: loadingVideos,
+    error: videosError,
+    refetch: refetchVideos,
+  } = useVideos();
 
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
   const [postNowNotice, setPostNowNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -23,6 +48,7 @@ export const DashboardPage: React.FC = () => {
     data: analytics,
     isLoading: loadingAnalytics,
     error: analyticsError,
+    refetch: refetchAnalytics,
     isRefreshingLive,
   } = useVideoAnalytics(selectedVideoId);
 
@@ -31,6 +57,9 @@ export const DashboardPage: React.FC = () => {
   }
 
   const videos = videosPage?.items || [];
+  const overviewByVideoId = new Map<string, VideoStatsOverview>(
+    videosOverview.map((item) => [item.videoId, item])
+  );
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -229,13 +258,24 @@ export const DashboardPage: React.FC = () => {
         </Card>
       )}
 
-      {/* Uploaded Videos & Click-to-Analyze */}
+      {/* Uploaded Videos & Individual Analytics */}
       <Card
         title={`Uploaded Videos (${videos.length})`}
         action={<BarChart3 className="w-4 h-4 text-indigo-500" />}
       >
         {loadingVideos && <p className="text-sm text-slate-500">Loading videos...</p>}
-        {videosError && <StatusAlert type="error" message="Failed to load uploaded videos." />}
+        {videosError && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-rose-800">
+            <span>{formatRequestError(videosError, 'Failed to load uploaded videos.')}</span>
+            <button
+              type="button"
+              onClick={() => void refetchVideos()}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition"
+            >
+              <RefreshCw className="w-3 h-3" /> Retry
+            </button>
+          </div>
+        )}
         {!loadingVideos && !videosError && videos.length === 0 && (
           <p className="text-sm text-slate-500 py-3">No videos uploaded yet.</p>
         )}
@@ -245,6 +285,7 @@ export const DashboardPage: React.FC = () => {
             {videos.map((video) => {
               const isPosted = video.status === 'POSTED';
               const isSelected = isPosted && selectedVideoId === video.id;
+              const vidStats = overviewByVideoId.get(video.id);
               const rowClass = `w-full text-left py-2.5 px-2 sm:py-3 sm:px-3 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 transition ${
                 isSelected ? 'bg-indigo-50/80' : isPosted ? 'hover:bg-slate-50 cursor-pointer' : ''
               }`;
@@ -270,6 +311,19 @@ export const DashboardPage: React.FC = () => {
                       <p className="text-xs text-slate-500 truncate mt-0.5">
                         {video.note || video.affiliateLink}
                       </p>
+                      {isPosted && vidStats && (
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-[11px] text-slate-600">
+                          <span className="font-medium text-slate-800">
+                            {vidStats.totalViews.toLocaleString()} views · {vidStats.totalLikes.toLocaleString()} likes · {vidStats.totalComments.toLocaleString()} comments
+                          </span>
+                          <span className="text-slate-400">
+                            {vidStats.platforms
+                              .filter((p) => p.postStatus !== 'NOT_POSTED')
+                              .map((p) => `${SHORT_PLATFORM_LABEL[p.platform]}: ${p.views.toLocaleString()}`)
+                              .join(' · ')}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -286,44 +340,54 @@ export const DashboardPage: React.FC = () => {
                 </>
               );
 
-              if (!isPosted) {
-                return (
-                  <div key={video.id} className={rowClass}>
-                    {rowContent}
-                  </div>
-                );
-              }
-
               return (
-                <button
-                  key={video.id}
-                  type="button"
-                  onClick={() => setSelectedVideoId(isSelected ? null : video.id)}
-                  className={rowClass}
-                >
-                  {rowContent}
-                </button>
+                <div key={video.id} className="py-1">
+                  {!isPosted ? (
+                    <div className={rowClass}>{rowContent}</div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedVideoId(isSelected ? null : video.id)}
+                      className={rowClass}
+                    >
+                      {rowContent}
+                    </button>
+                  )}
+
+                  {isSelected && (
+                    <div className="mt-2 mb-2">
+                      {loadingAnalytics && (
+                        <Card>
+                          <p className="text-sm text-slate-500">Loading analytics...</p>
+                        </Card>
+                      )}
+                      {analyticsError && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-rose-800">
+                          <span>{formatRequestError(analyticsError, 'Failed to load video analytics.')}</span>
+                          <button
+                            type="button"
+                            onClick={() => void refetchAnalytics()}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition"
+                          >
+                            <RefreshCw className="w-3 h-3" /> Retry
+                          </button>
+                        </div>
+                      )}
+                      {analytics && (
+                        <VideoAnalyticsPanel
+                          analytics={analytics}
+                          isRefreshingLive={isRefreshingLive}
+                          onClose={() => setSelectedVideoId(null)}
+                        />
+                      )}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
         )}
       </Card>
-
-      {selectedVideoId && loadingAnalytics && (
-        <Card>
-          <p className="text-sm text-slate-500">Loading analytics...</p>
-        </Card>
-      )}
-      {selectedVideoId && analyticsError && (
-        <StatusAlert type="error" message="Failed to load video analytics." />
-      )}
-      {selectedVideoId && analytics && (
-        <VideoAnalyticsPanel
-          analytics={analytics}
-          isRefreshingLive={isRefreshingLive}
-          onClose={() => setSelectedVideoId(null)}
-        />
-      )}
     </div>
   );
 };

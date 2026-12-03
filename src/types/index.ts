@@ -254,3 +254,19 @@ export interface CollectStatsResponse {
   postsUpdated: number;
   snapshotsUpdated: number;
 }
+
+export interface PlatformQuickStat {
+  platform: Platform;
+  postStatus: 'PENDING' | 'PUBLISHED' | 'FAILED' | 'NOT_POSTED';
+  views: number;
+  likes: number;
+  comments: number;
+}
+
+export interface VideoStatsOverview {
+  videoId: string;
+  totalViews: number;
+  totalLikes: number;
+  totalComments: number;
+  platforms: PlatformQuickStat[];
+}
