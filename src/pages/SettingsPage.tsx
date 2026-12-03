@@ -7,9 +7,52 @@ import { useDisconnectYouTube, usePlatformStatuses } from '../hooks/usePosting';
 import { startYouTubeConnect } from '../api/posting';
 
 const PLATFORMS: Platform[] = ['INSTAGRAM', 'YOUTUBE', 'FACEBOOK'];
+const SUGGESTED_SLOT_TIMES = ['09:00', '12:00', '15:00', '18:00', '20:00', '21:30'];
 
 const splitCsv = (raw: string) =>
   raw.split(',').map((s) => s.trim()).filter(Boolean);
+
+function toMinutes(hhmm: string): number | null {
+  const m = hhmm.trim().match(/^(\d{1,2}):([0-5]\d)$/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h < 0 || h > 23) return null;
+  return h * 60 + min;
+}
+
+function normalizeTimeInput(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^\d{1,2}$/.test(trimmed)) {
+    const h = Number(trimmed);
+    if (h >= 0 && h <= 23) {
+      return `${String(h).padStart(2, '0')}:00`;
+    }
+    return null;
+  }
+  const m = trimmed.match(/^(\d{1,2}):([0-5]\d)$/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  if (h < 0 || h > 23) return null;
+  return `${String(h).padStart(2, '0')}:${m[2]}`;
+}
+
+function buildNextPostTimes(existing: string[], targetCount: number): string[] {
+  const next = existing.slice(0, targetCount);
+  while (next.length < targetCount) {
+    const usedMins = next
+      .map(toMinutes)
+      .filter((v): v is number => v !== null);
+    const candidate =
+      SUGGESTED_SLOT_TIMES.find((t) => {
+        const mins = toMinutes(t)!;
+        return usedMins.every((u) => Math.abs(u - mins) >= 90);
+      }) || '12:00';
+    next.push(candidate);
+  }
+  return next;
+}
 
 export const SettingsPage: React.FC = () => {
   const { data: settings, isLoading, error } = useSettings();
@@ -33,6 +76,7 @@ export const SettingsPage: React.FC = () => {
     reportTime: '21:30',
     lowQueueThreshold: 2,
   });
+  const [postsPerDayInput, setPostsPerDayInput] = useState('1');
   const [categoriesText, setCategoriesText] = useState('');
   const [gendersText, setGendersText] = useState('');
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -53,6 +97,7 @@ export const SettingsPage: React.FC = () => {
       reportTime: settings.reportTime,
       lowQueueThreshold: settings.lowQueueThreshold,
     });
+    setPostsPerDayInput(String(settings.postsPerDay));
     setCategoriesText(settings.categories.join(', '));
     setGendersText(settings.genders.join(', '));
   }, [settings]);
@@ -62,10 +107,27 @@ export const SettingsPage: React.FC = () => {
     if (type === 'success') setTimeout(() => setNotice(null), 3000);
   };
 
-  const handleCountChange = (count: number) => {
-    const clamped = Math.max(1, Math.min(6, count || 1));
-    const nextTimes = Array.from({ length: clamped }, (_, i) => form.postTimes[i] || '12:00');
-    setForm((prev) => ({ ...prev, postsPerDay: clamped, postTimes: nextTimes }));
+  const applyPostCount = (count: number) => {
+    const clamped = Math.max(1, Math.min(6, count));
+    setPostsPerDayInput(String(clamped));
+    setForm((prev) => ({
+      ...prev,
+      postsPerDay: clamped,
+      postTimes: buildNextPostTimes(prev.postTimes, clamped),
+    }));
+  };
+
+  const handleCountInputChange = (raw: string) => {
+    const digits = raw.replace(/\D/g, '');
+    if (digits === '') {
+      setPostsPerDayInput('');
+      return;
+    }
+    const lastChar = digits.slice(-1);
+    const parsed = parseInt(lastChar, 10);
+    if (parsed >= 1 && parsed <= 6) {
+      applyPostCount(parsed);
+    }
   };
 
   const handleTimeChange = (idx: number, value: string) => {
@@ -73,6 +135,14 @@ export const SettingsPage: React.FC = () => {
       ...prev,
       postTimes: prev.postTimes.map((t, i) => (i === idx ? value : t)),
     }));
+  };
+
+  const handleTimeBlur = (idx: number) => {
+    const current = form.postTimes[idx] || '';
+    const normalized = normalizeTimeInput(current);
+    if (normalized && normalized !== current) {
+      handleTimeChange(idx, normalized);
+    }
   };
 
   const togglePlatform = (p: Platform) => {
@@ -96,9 +166,35 @@ export const SettingsPage: React.FC = () => {
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!settings) return;
+
+    const finalCount = parseInt(postsPerDayInput, 10);
+    if (!Number.isInteger(finalCount) || finalCount < 1 || finalCount > 6) {
+      showNotice('error', 'Posts / Day must be a number between 1 and 6.');
+      return;
+    }
+
+    const normalizedTimes: string[] = [];
+    for (let i = 0; i < finalCount; i++) {
+      const normalized = normalizeTimeInput(form.postTimes[i] || '');
+      if (!normalized) {
+        showNotice('error', `Invalid Post Time #${i + 1}. Use 24h HH:mm format (e.g. 09:00, 12:00, 15:00, 18:00).`);
+        return;
+      }
+      normalizedTimes.push(normalized);
+    }
+
+    const normalizedReportTime = normalizeTimeInput(form.reportTime);
+    if (!normalizedReportTime) {
+      showNotice('error', 'Invalid Report Time. Use 24h HH:mm format (e.g. 21:30).');
+      return;
+    }
+
     updateMutation.mutate(
       {
         ...form,
+        postsPerDay: finalCount,
+        postTimes: normalizedTimes,
+        reportTime: normalizedReportTime,
         paused: settings.paused,
         brandHandle: form.brandHandle?.trim() || null,
         categories: splitCsv(categoriesText),
@@ -162,20 +258,47 @@ export const SettingsPage: React.FC = () => {
         <Card title="Schedule (IST)">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className={labelClass}>Posts / Day (1–6)</label>
-              <input
-                type="number"
-                min={1}
-                max={6}
-                value={form.postsPerDay}
-                onChange={(e) => handleCountChange(parseInt(e.target.value, 10))}
-                className={inputClass}
-              />
+              <label htmlFor="posts-per-day" className={labelClass}>Posts / Day (1–6)</label>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Decrease posts per day"
+                  onClick={() => applyPostCount(form.postsPerDay - 1)}
+                  disabled={form.postsPerDay <= 1}
+                  className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 disabled:opacity-40"
+                >
+                  −
+                </button>
+                <input
+                  id="posts-per-day"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={postsPerDayInput}
+                  onChange={(e) => handleCountInputChange(e.target.value)}
+                  onBlur={() => {
+                    if (!postsPerDayInput) setPostsPerDayInput(String(form.postsPerDay));
+                  }}
+                  placeholder="1-6"
+                  className={`${inputClass} text-center font-medium`}
+                />
+                <button
+                  type="button"
+                  aria-label="Increase posts per day"
+                  onClick={() => applyPostCount(form.postsPerDay + 1)}
+                  disabled={form.postsPerDay >= 6}
+                  className="px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 disabled:opacity-40"
+                >
+                  +
+                </button>
+              </div>
             </div>
             <div>
-              <label className={labelClass}>Report Time (IST)</label>
+              <label htmlFor="report-time" className={labelClass}>Report Time (IST)</label>
               <input
+                id="report-time"
                 type="text"
+                inputMode="numeric"
                 pattern="^([01]?[0-9]|2[0-3]):[0-5][0-9]$"
                 value={form.reportTime}
                 onChange={(e) => setForm({ ...form, reportTime: e.target.value })}
@@ -186,16 +309,23 @@ export const SettingsPage: React.FC = () => {
           </div>
 
           <div className="mt-4">
-            <label className={labelClass}>Post Times (90+ mins apart)</label>
+            <label className={labelClass}>
+              Post Times (24h IST, 90+ mins apart — e.g. 09:00, 12:00, 15:00, 18:00)
+            </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
               {form.postTimes.map((time, idx) => (
                 <input
                   key={idx}
-                  type="time"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={5}
                   required
+                  aria-label={`Post time ${idx + 1}`}
                   value={time}
                   onChange={(e) => handleTimeChange(idx, e.target.value)}
-                  className={inputClass}
+                  onBlur={() => handleTimeBlur(idx)}
+                  placeholder="HH:mm"
+                  className={`${inputClass} text-center font-medium`}
                 />
               ))}
             </div>
